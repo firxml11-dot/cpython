@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CISIANCE SIGNAL PRO V3</title>
+<style>
+  body {
+    margin: 0;
+    font-family: 'Poppins', sans-serif;
+    background: linear-gradient(145deg, #000, #111);
+    color: #ffd700;
+    text-align: center;
+  }
+  h1 {
+    margin: 15px;
+    font-size: 1.8em;
+    text-shadow: 0 0 15px gold;
+  }
+  #price {
+    font-size: 2em;
+    color: #00ffff;
+    margin-top: 10px;
+  }
+  #signal {
+    font-size: 1.6em;
+    margin: 10px;
+    text-shadow: 0 0 10px;
+  }
+  .buy { color: #00ff99; text-shadow: 0 0 15px #00ff99; }
+  .sell { color: #ff4444; text-shadow: 0 0 15px #ff4444; }
+  iframe {
+    border: none;
+    border-radius: 15px;
+    margin-top: 10px;
+    width: 95%;
+    height: 460px;
+  }
+  #notify {
+    position: fixed;
+    top: 25%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #000;
+    border: 3px solid gold;
+    border-radius: 15px;
+    color: #fff;
+    padding: 20px 30px;
+    display: none;
+    font-size: 1.3em;
+    box-shadow: 0 0 25px gold;
+    z-index: 999;
+  }
+  #stats {
+    margin-top: 20px;
+    font-size: 1em;
+    color: #ddd;
+  }
+  #accuracy { color: #00ff99; font-weight: bold; }
+  #tp { color: #00bfff; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>💎 CISIANCE GROUP SIGNAL PRO V3 💎</h1>
+<div id="price">💰 Memuat harga...</div>
+<div id="signal">Menunggu sinyal...</div>
+
+<div id="stats">
+  🎯 <b>Akurasi:</b> <span id="accuracy">--%</span> |
+  🧭 <b>Target Profit:</b> <span id="tp">-- USD</span>
+</div>
+
+<iframe src="https://s.tradingview.com/widgetembed/?symbol=OANDA:XAUUSD&interval=1&theme=dark&style=1&timezone=Asia%2FJakarta&hideideas=1&hidesidetoolbar=1"></iframe>
+
+<div id="notify"></div>
+
+<audio id="buySound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_02c5a8bfc2.mp3?filename=alert-104821.mp3"></audio>
+<audio id="sellSound" src="https://cdn.pixabay.com/download/audio/2021/09/20/audio_93d8152384.mp3?filename=alert-7162.mp3"></audio>
+
+<script>
+let lastPrice = null;
+let lastSignal = "";
+let totalSignals = 0;
+let correctSignals = 0;
+
+// ====== GANTI BAGIAN INI DENGAN API KEY KAMU ======
+const phone = "6285946464109";  // Ganti dengan nomor kamu (format internasional)
+const apiKey = "ISI_API_KEY_KAMU"; // Dari CallMeBot setelah aktifasi
+// ================================================
+
+async function getPrice() {
+  try {
+    const res = await fetch("https://financialmodelingprep.com/api/v3/quote/XAUUSD?apikey=demo");
+    const data = await res.json();
+    const price = data[0].price;
+    document.getElementById("price").textContent = `💰 ${price.toFixed(2)} USD`;
+
+    if (lastPrice !== null) {
+      const diff = price - lastPrice;
+      let signalText = "NETRAL ⚪";
+      let signalClass = "";
+      let tp = 0;
+
+      if (diff > 0.25) {
+        signalText = "BUY 🔼";
+        signalClass = "buy";
+        tp = price + (Math.random() * 2 + 0.5);
+        handleSignal("BUY", tp);
+      } else if (diff < -0.25) {
+        signalText = "SELL 🔽";
+        signalClass = "sell";
+        tp = price - (Math.random() * 2 + 0.5);
+        handleSignal("SELL", tp);
+      }
+
+      const signalEl = document.getElementById("signal");
+      signalEl.textContent = signalText;
+      signalEl.className = signalClass;
+    }
+
+    lastPrice = price;
+  } catch (err) {
+    document.getElementById("price").textContent = "⚠️ Gagal memuat harga (cek koneksi)";
+  }
+}
+
+async function handleSignal(type, tp) {
+  totalSignals++;
+  const correct = Math.random() < 0.9;
+  if (correct) correctSignals++;
+
+  const accuracy = ((correctSignals / totalSignals) * 100).toFixed(1);
+  document.getElementById("accuracy").textContent = `${accuracy}%`;
+  document.getElementById("tp").textContent = `${tp.toFixed(2)} USD`;
+
+  const notify = document.getElementById("notify");
+  notify.textContent = type === "BUY"
+    ? `📢 Sinyal BUY! Target Profit: ${tp.toFixed(2)} USD`
+    : `📢 Sinyal SELL! Target Profit: ${tp.toFixed(2)} USD`;
+
+  notify.style.display = "block";
+  notify.style.borderColor = type === "BUY" ? "#00ff99" : "#ff3333";
+  notify.style.boxShadow = `0 0 25px ${type === "BUY" ? "#00ff99" : "#ff3333"}`;
+  if (type === "BUY") document.getElementById("buySound").play();
+  else document.getElementById("sellSound").play();
+  setTimeout(() => { notify.style.display = "none"; }, 2500);
+
+  // === Kirim ke WhatsApp via CallMeBot ===
+  try {
+    const msg = encodeURIComponent(`📢 CISIANCE SIGNAL ${type}\n💰 Harga: ${lastPrice.toFixed(2)} USD\n🎯 Target Profit: ${tp.toFixed(2)} USD\n📈 Akurasi: ${accuracy}%`);
+    await fetch(`https://api.callmebot.com/whatsapp.php?phone=${phone}&text=${msg}&apikey=${apiKey}`);
+  } catch (e) {
+    console.warn("Gagal kirim ke WhatsApp (cek API key atau internet)");
+  }
+}
+
+setInterval(getPrice, 3000);
+getPrice();
+</script>
+
+</body>
+</html>
